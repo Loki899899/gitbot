@@ -11,8 +11,11 @@ COPY ./src ./src
 
 RUN rm ./target/release/deps/gitbot* && cargo build --release
 
-# FROM scratch
-# FROM gcr.io/distroless/cc
-FROM rust:1.89
+FROM debian:bookworm-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
 COPY --from=builder /gitbot/target/release/gitbot .
 CMD ["./gitbot"]
