@@ -1,6 +1,7 @@
 use std::{
-    io::{prelude::*, BufReader},
-    net::{TcpListener, TcpStream},
+    collections::HashMap,
+    io::prelude::*,
+    net::{TcpListener, TcpStream}
 };
 
 fn main() {
@@ -13,9 +14,6 @@ fn main() {
 }
 
 fn handle_connection(mut stream: TcpStream) {
-
-    // # SOLUTION 4
-    // stream.set_nodelay(true).unwrap();
 
     let mut buffer = [0u8; 8192];
     let size = stream.read(&mut buffer).unwrap();
@@ -40,6 +38,29 @@ fn handle_connection(mut stream: TcpStream) {
 
                     
                 let (status_line, contents) = if path == "/git-webhook/" {
+                    
+                    // Copy initial body data
+                    let mut body = Vec::new();
+                    body.extend_from_slice(&request[body_start..]);
+                    
+                    let header_map: HashMap<_, _> = String::from_utf8_lossy(headers)
+                        .lines()
+                        .filter_map(|line| line.split_once(':'))
+                        .map(|(k, v)| (k.trim().to_lowercase().to_string(), v.trim().to_string()))
+                        .collect();
+
+                    // Read remaining body if needed
+                    let content_length = header_map
+                        .get("content-length")
+                        .and_then(|v| v.parse::<usize>().ok())
+                        .unwrap_or(0);
+                    if body.len() < content_length {
+                        let remaining = content_length - body.len();
+                        let mut rest = vec![0u8; remaining];
+                        stream.read_exact(&mut rest).unwrap();
+                        body.extend_from_slice(&rest);
+                    }
+
                     ("HTTP/1.1 200 Ok", r#"{"message":"Done"}"#)
                 } else {
                     ("HTTP/1.1 404 NOT FOUND", "")
@@ -51,29 +72,6 @@ fn handle_connection(mut stream: TcpStream) {
                 stream.write_all(response.as_bytes()).unwrap();
             }
         }
-
-        // Copy initial body data
-        let mut body = Vec::new();
-        body.extend_from_slice(&request[body_start..]);
-
-        // Try to get Content-Length
-        let content_length = String::from_utf8_lossy(headers)
-            .lines()
-            .find(|line| line.to_ascii_lowercase().starts_with("content-length"))
-            .and_then(|line| line.split(':').nth(1))
-            .map(|v| v.trim().parse::<usize>().unwrap_or(0))
-            .unwrap_or(0);
-
-        // Read remaining body if needed
-        if body.len() < content_length {
-            let remaining = content_length - body.len();
-            let mut rest = vec![0u8; remaining];
-            stream.read_exact(&mut rest).unwrap();
-            body.extend_from_slice(&rest);
-        }
-
-        println!("Headers:\n{}", String::from_utf8_lossy(headers));
-        println!("Body:\n{}", String::from_utf8_lossy(&body));
        
     }
     
