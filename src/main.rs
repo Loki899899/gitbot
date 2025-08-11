@@ -5,8 +5,9 @@ use std::{
 };
 
 fn main() {
-    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
-
+    let listener = TcpListener::bind("0.0.0.0:7878").unwrap();
+    println!("Starting server");
+    
     for stream in listener.incoming() {
         let stream = stream.unwrap();
         handle_connection(stream);
@@ -15,6 +16,8 @@ fn main() {
 
 fn handle_connection(mut stream: TcpStream) {
 
+
+    println!("handling request");
     let mut buffer = [0u8; 8192];
     let size = stream.read(&mut buffer).unwrap();
     let request = &buffer[..size];
@@ -72,7 +75,6 @@ fn handle_connection(mut stream: TcpStream) {
                 stream.write_all(response.as_bytes()).unwrap();
             }
         }
-       
     }
     
     stream
